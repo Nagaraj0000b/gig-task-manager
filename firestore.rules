@@ -1,0 +1,200 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (matches authenticated Firebase Auth UID; uid is NOT stored as a field)
+// Access: Strictly private to the authenticated owner (request.auth.uid == userId); delete denied
+// Fields (exact set required on both create and update):
+//   - email: string (required, 1..254 chars, valid email format, == request.auth.token.email) - User email (PII)
+//   - createdAt: timestamp (required, == request.time on create, immutable on update) - Profile creation server timestamp
+//   - updatedAt: timestamp (required, == request.time on create and update) - Last-modified server timestamp
+//
+// Collection: users/{userId}/tasks
+// Document ID: {taskId} (auto-generated task document ID; id is NOT stored as a field)
+// Access: Strictly private to the authenticated owner (request.auth.uid == userId)
+// Fields (exact set required on both create and update):
+//   - title: string (required, 1..120 chars, non-empty after trim) - Task title
+//   - description: string (required, 0..1000 chars) - Optional task notes/details (empty string when omitted)
+//   - dueDate: timestamp (required) - Task due date/time
+//   - priority: string (required, enum: 'low' | 'medium' | 'high') - Task priority level
+//   - completed: bool (required) - Task completion flag
+//   - createdAt: timestamp (required, == request.time on create, immutable on update) - Creation server timestamp
+//   - updatedAt: timestamp (required, == request.time on create and update) - Last-modified server timestamp
+//
+// All other collections and paths are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped to {userId}.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify that a map contains only the allowed fields.
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Verify that a map contains all required fields.
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Verify that a map contains the exact set of allowed/required fields.
+    function hasExactFields(data, fields) {
+      return hasOnlyAllowedFields(data, fields) && hasRequiredFields(data, fields);
+    }
+
+    // Verify that a value is a non-empty, non-whitespace string within maxLen.
+    function isValidNonEmptyString(value, maxLen) {
+      return value is string &&
+             value.size() > 0 &&
+             value.size() <= maxLen &&
+             value.trim().size() > 0;
+    }
+
+    // Verify that a value is a string within maxLen (empty string allowed).
+    function isValidBoundedString(value, maxLen) {
+      return value is string &&
+             value.size() <= maxLen;
+    }
+
+    // Verify that a value is a bounded string matching standard email format.
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() > 0 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Verify that an email matches the authenticated user's Firebase Auth token email.
+    function matchesAuthEmail(email) {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             request.auth.token.email is string &&
+             email == request.auth.token.email;
+    }
+
+    // Verify that a timestamp matches Firestore server time (serverTimestamp()).
+    function isServerTimestamp(value) {
+      return value is timestamp && value == request.time;
+    }
+
+    // Verify that none of the specified immutable fields were modified on update.
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used on BOTH create and update)
+    // ===============================================================
+
+    // Validate full schema, types, bounds, and auth email integrity for a user profile document.
+    function isValidUserProfile(data) {
+      let allowedFields = [
+        'email',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasExactFields(data, allowedFields) &&
+             isValidEmail(data.email) &&
+             matchesAuthEmail(data.email) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // Validate full schema, types, bounds, and enums for a task document.
+    function isValidTask(data) {
+      let allowedFields = [
+        'title',
+        'description',
+        'dueDate',
+        'priority',
+        'completed',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasExactFields(data, allowedFields) &&
+             isValidNonEmptyString(data.title, 120) &&
+             isValidBoundedString(data.description, 1000) &&
+             data.dueDate is timestamp &&
+             data.priority is string &&
+             data.priority in ['low', 'medium', 'high'] &&
+             data.completed is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile document: users/{userId}
+    match /users/{userId} {
+      // Allow authenticated owners to read only their own profile (protects PII).
+      allow read: if isOwner(userId);
+
+      // Allow authenticated owners to create their own valid profile with server timestamps.
+      allow create: if isOwner(userId) &&
+                       isValidUserProfile(request.resource.data) &&
+                       isServerTimestamp(request.resource.data.createdAt) &&
+                       isServerTimestamp(request.resource.data.updatedAt);
+
+      // Allow authenticated owners to update their own profile while preserving full schema
+      // validity, keeping createdAt immutable, and refreshing updatedAt to server time.
+      allow update: if isOwner(userId) &&
+                       isValidUserProfile(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt']) &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       isServerTimestamp(request.resource.data.updatedAt);
+
+      // Deny client-side deletion of user profile documents.
+      allow delete: if false;
+
+      // Per-user tasks subcollection: users/{userId}/tasks/{taskId}
+      match /tasks/{taskId} {
+        // Allow authenticated owners to get and list (query) only their own tasks.
+        allow read: if isOwner(userId);
+
+        // Allow authenticated owners to create a valid task with server timestamps.
+        allow create: if isOwner(userId) &&
+                         isValidTask(request.resource.data) &&
+                         isServerTimestamp(request.resource.data.createdAt) &&
+                         isServerTimestamp(request.resource.data.updatedAt);
+
+        // Allow authenticated owners to update a task while preserving full schema
+        // validity, keeping createdAt immutable, and refreshing updatedAt to server time.
+        allow update: if isOwner(userId) &&
+                         isValidTask(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdAt']) &&
+                         request.resource.data.createdAt == resource.data.createdAt &&
+                         isServerTimestamp(request.resource.data.updatedAt);
+
+        // Allow authenticated owners to delete only their own tasks.
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny on all unmatched paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

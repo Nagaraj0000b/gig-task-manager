@@ -1,0 +1,90 @@
+/**
+ * Shared task domain constants, Firestore collection names, validation limits,
+ * error mappings, and UI copy for Gig Task Manager.
+ */
+
+export const FIRESTORE_COLLECTIONS = {
+  USERS: 'users',
+  TASKS: 'tasks',
+};
+
+export const TASK_FIELDS = {
+  DUE_DATE: 'dueDate',
+};
+
+export const TASK_PRIORITIES = {
+  LOW: 'low',
+  MEDIUM: 'medium',
+  HIGH: 'high',
+};
+
+export const TASK_PRIORITY_VALUES = [
+  TASK_PRIORITIES.LOW,
+  TASK_PRIORITIES.MEDIUM,
+  TASK_PRIORITIES.HIGH,
+];
+
+export const TASK_LIMITS = {
+  TITLE_MAX: 120,
+  DESCRIPTION_MAX: 1000,
+};
+
+export const TASK_MESSAGES = {
+  titleRequired: 'Task title is required.',
+  titleTooLong: `Task title must be at most ${TASK_LIMITS.TITLE_MAX} characters.`,
+  descriptionTooLong: `Description must be at most ${TASK_LIMITS.DESCRIPTION_MAX} characters.`,
+  invalidDueDate: 'Please enter a valid due date (YYYY-MM-DD).',
+  invalidPriority: 'Priority must be low, medium, or high.',
+  invalidCompleted: 'Completed status must be a boolean.',
+  emptyUpdate: 'Provide at least one field to update.',
+  missingUserId: 'You must be signed in to manage tasks.',
+  missingTaskId: 'Task ID is required.',
+  permissionDenied:
+    'Permission denied by Firestore rules. Make sure firestore.rules is published in Firebase Console.',
+  notFound: 'Task was not found or has already been deleted.',
+  unavailable: 'Firestore is temporarily unavailable. Check your connection.',
+  unauthenticated: 'Your session expired. Please sign in again.',
+  genericError: 'Task operation failed. Please try again.',
+  created: 'Task created.',
+  updated: 'Task updated.',
+  deleted: 'Task deleted.',
+  markedComplete: 'Task marked complete.',
+  markedIncomplete: 'Task marked incomplete.',
+};
+
+/** Maps Firestore error codes to concise user-facing messages. */
+export const TASK_ERROR_MAP = {
+  'permission-denied': TASK_MESSAGES.permissionDenied,
+  'not-found': TASK_MESSAGES.notFound,
+  unavailable: TASK_MESSAGES.unavailable,
+  unauthenticated: TASK_MESSAGES.unauthenticated,
+};
+
+export const TASK_COPY = {
+  sectionHeading: 'Tasks (Firestore CRUD Test)',
+  addTaskHeading: 'Add Task',
+  editTaskHeading: 'Edit Task',
+  titleLabel: 'Title',
+  titlePlaceholder: 'e.g. Deliver order to Indiranagar',
+  descriptionLabel: 'Description (optional)',
+  descriptionPlaceholder: 'Notes, address, or details',
+  dueDateLabel: 'Due Date (YYYY-MM-DD)',
+  dueDatePlaceholder: 'YYYY-MM-DD',
+  priorityLabel: 'Priority',
+  addButton: 'Add Task',
+  saveButton: 'Save Changes',
+  cancelEditButton: 'Cancel Edit',
+  loadingTasks: 'Loading tasks...',
+  emptyTasks: 'No tasks yet. Add your first task above.',
+  markDone: 'Done',
+  markUndo: 'Undo',
+  editButton: 'Edit',
+  deleteButton: 'Delete',
+  statusCompleted: 'Completed',
+  statusPending: 'Pending',
+  priorityLabels: {
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+  },
+};
