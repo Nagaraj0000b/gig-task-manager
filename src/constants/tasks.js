@@ -24,6 +24,34 @@ export const TASK_PRIORITY_VALUES = [
   TASK_PRIORITIES.HIGH,
 ];
 
+/** Priority rank used to break dueDate ties (higher urgency sorts first). */
+export const TASK_PRIORITY_RANK = {
+  [TASK_PRIORITIES.HIGH]: 0,
+  [TASK_PRIORITIES.MEDIUM]: 1,
+  [TASK_PRIORITIES.LOW]: 2,
+};
+
+export const TASK_FILTER_ALL = 'all';
+
+export const TASK_PRIORITY_FILTERS = [
+  TASK_FILTER_ALL,
+  TASK_PRIORITIES.HIGH,
+  TASK_PRIORITIES.MEDIUM,
+  TASK_PRIORITIES.LOW,
+];
+
+export const TASK_STATUS_FILTERS = {
+  ALL: TASK_FILTER_ALL,
+  INCOMPLETE: 'incomplete',
+  COMPLETED: 'completed',
+};
+
+export const TASK_STATUS_FILTER_VALUES = [
+  TASK_STATUS_FILTERS.ALL,
+  TASK_STATUS_FILTERS.INCOMPLETE,
+  TASK_STATUS_FILTERS.COMPLETED,
+];
+
 export const TASK_LIMITS = {
   TITLE_MAX: 120,
   DESCRIPTION_MAX: 1000,
@@ -76,6 +104,10 @@ export const TASK_COPY = {
   cancelEditButton: 'Cancel Edit',
   loadingTasks: 'Loading tasks...',
   emptyTasks: 'No tasks yet. Add your first task above.',
+  emptyFilteredTasks: 'No tasks match the selected filters.',
+  filterPriorityLabel: 'Filter by Priority',
+  filterStatusLabel: 'Filter by Status',
+  resetFiltersButton: 'Reset Filters',
   markDone: 'Done',
   markUndo: 'Undo',
   editButton: 'Edit',
@@ -83,8 +115,14 @@ export const TASK_COPY = {
   statusCompleted: 'Completed',
   statusPending: 'Pending',
   priorityLabels: {
+    all: 'All',
     low: 'Low',
     medium: 'Medium',
     high: 'High',
+  },
+  statusFilterLabels: {
+    all: 'All',
+    incomplete: 'Pending',
+    completed: 'Completed',
   },
 };

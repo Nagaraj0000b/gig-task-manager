@@ -13,116 +13,65 @@ import {
 } from 'react-native';
 import TaskCrudTestPanel from './src/components/TaskCrudTestPanel';
 import WebPhoneFrame from './src/components/WebPhoneFrame';
-import { APP_TITLE, AUTH_COPY, AUTH_MESSAGES } from './src/constants/auth';
+import { APP_TITLE, AUTH_COPY } from './src/constants/auth';
 import { COLORS } from './src/constants/theme';
-import {
-  getAuthErrorMessage,
-  getCurrentIdToken,
-  logOut,
-  signInWithEmail,
-  signUpWithEmail,
-  subscribeToAuthState,
-} from './src/services/authService';
 import {
   firebaseConfigMessage,
   firebaseConfigured,
 } from './src/services/firebase';
+import { useAuthStore } from './src/store/useAuthStore';
+import { useTaskStore } from './src/store/useTaskStore';
 
 /**
- * Root application component for verifying Firebase Email/Password auth.
- * Renders a setup prompt until `.env.local` is configured, then displays
- * either the Sign In / Sign Up form or the authenticated user card.
+ * Root application component powered by Zustand stores (`useAuthStore`, `useTaskStore`).
+ * Renders a setup prompt until `.env.local` is configured, then displays either
+ * the Sign In / Sign Up form or the authenticated session + Phase 2 CRUD & Filter panel.
  *
  * @returns {import('react').ReactElement} Root app view.
  */
 export default function App() {
-  const [user, setUser] = useState(null);
-  const [initializing, setInitializing] = useState(true);
+  const user = useAuthStore((state) => state.user);
+  const initializing = useAuthStore((state) => state.initializing);
+  const submitting = useAuthStore((state) => state.submitting);
+  const error = useAuthStore((state) => state.error);
+  const statusMessage = useAuthStore((state) => state.statusMessage);
+  const startAuthListener = useAuthStore((state) => state.startAuthListener);
+  const signIn = useAuthStore((state) => state.signIn);
+  const signUp = useAuthStore((state) => state.signUp);
+  const signOut = useAuthStore((state) => state.signOut);
+  const verifyIdToken = useAuthStore((state) => state.verifyIdToken);
+  const clearFeedback = useAuthStore((state) => state.clearFeedback);
+
+  const resetTasks = useTaskStore((state) => state.resetTasks);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUpMode, setIsSignUpMode] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
 
-  useEffect(() => {
-    const unsubscribe = subscribeToAuthState((currentUser) => {
-      setUser(currentUser);
-      setInitializing(false);
-    });
-    return unsubscribe;
-  }, []);
-
-  /**
-   * Executes an auth action with shared loading, error, and status handling.
-   *
-   * @param {() => Promise<void>} action - Async auth handler to run.
-   */
-  async function runAuthAction(action) {
-    setError('');
-    setStatusMessage('');
-    setSubmitting(true);
-    try {
-      await action();
-    } catch (err) {
-      setError(getAuthErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  /** Handles creating a new email/password account. */
-  function handleSignUp() {
-    runAuthAction(async () => {
-      await signUpWithEmail(email, password);
-      setPassword('');
-      setStatusMessage(AUTH_MESSAGES.accountCreated);
-    });
-  }
-
-  /** Handles signing in to an existing email/password account. */
-  function handleSignIn() {
-    runAuthAction(async () => {
-      await signInWithEmail(email, password);
-      setPassword('');
-      setStatusMessage(AUTH_MESSAGES.signedIn);
-    });
-  }
+  useEffect(() => startAuthListener(), [startAuthListener]);
 
   /** Switches between Sign In and Sign Up modes and clears old feedback. */
   function toggleAuthMode() {
     setIsSignUpMode((prev) => !prev);
-    setError('');
-    setStatusMessage('');
+    clearFeedback();
   }
 
-  /** Submits the current auth form based on whether Sign Up mode is active. */
-  function handleSubmit() {
-    if (isSignUpMode) {
-      handleSignUp();
-    } else {
-      handleSignIn();
+  /** Submits the active auth form (Sign In or Sign Up). */
+  async function handleSubmit() {
+    const ok = isSignUpMode
+      ? await signUp(email, password)
+      : await signIn(email, password);
+    if (ok) {
+      setPassword('');
     }
   }
 
-  /** Handles signing out of the current session. */
-  function handleSignOut() {
-    runAuthAction(async () => {
-      await logOut();
-      setStatusMessage(AUTH_MESSAGES.signedOut);
-    });
-  }
-
-  /** Verifies that Firebase can mint a JWT ID token for the signed-in user. */
-  function handleVerifyToken() {
-    runAuthAction(async () => {
-      const token = await getCurrentIdToken(true);
-      if (!token) {
-        setError(AUTH_MESSAGES.noActiveSession);
-        return;
-      }
-      setStatusMessage(`ID token verified (length: ${token.length} chars).`);
-    });
+  /** Signs out the active user and clears in-memory task state. */
+  async function handleSignOut() {
+    const ok = await signOut();
+    if (ok) {
+      resetTasks();
+    }
   }
 
   if (!firebaseConfigured) {
@@ -158,129 +107,133 @@ export default function App() {
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.card}>
-          <Text style={styles.title}>{APP_TITLE}</Text>
-          <Text style={styles.subtitle}>
-            {user
-              ? AUTH_COPY.authenticatedSession
-              : isSignUpMode
-                ? AUTH_COPY.signUp
-                : AUTH_COPY.signIn}
-          </Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.card}>
+            <Text style={styles.title}>{APP_TITLE}</Text>
+            <Text style={styles.subtitle}>
+              {user
+                ? AUTH_COPY.authenticatedSession
+                : isSignUpMode
+                  ? AUTH_COPY.signUp
+                  : AUTH_COPY.signIn}
+            </Text>
 
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
-          {statusMessage ? (
-            <Text style={styles.successBanner}>{statusMessage}</Text>
-          ) : null}
+            {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+            {statusMessage ? (
+              <Text style={styles.successBanner}>{statusMessage}</Text>
+            ) : null}
 
-          {user ? (
-            <View style={styles.section}>
-              <Text style={styles.label}>{AUTH_COPY.signedInAsLabel}</Text>
-              <Text style={styles.value}>{user.email}</Text>
+            {user ? (
+              <View style={styles.section}>
+                <Text style={styles.label}>{AUTH_COPY.signedInAsLabel}</Text>
+                <Text style={styles.value}>{user.email}</Text>
 
-              <Text style={styles.label}>{AUTH_COPY.uidLabel}</Text>
-              <Text style={styles.monoValue} selectable>
-                {user.uid}
-              </Text>
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.pressed,
-                ]}
-                onPress={handleVerifyToken}
-                disabled={submitting}
-              >
-                <Text style={styles.secondaryButtonText}>
-                  {submitting ? AUTH_COPY.working : AUTH_COPY.verifyToken}
+                <Text style={styles.label}>{AUTH_COPY.uidLabel}</Text>
+                <Text style={styles.monoValue} selectable>
+                  {user.uid}
                 </Text>
-              </Pressable>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.dangerButton,
-                  pressed && styles.pressed,
-                ]}
-                onPress={handleSignOut}
-                disabled={submitting}
-              >
-                <Text style={styles.primaryButtonText}>{AUTH_COPY.signOut}</Text>
-              </Pressable>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={verifyIdToken}
+                  disabled={submitting}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    {submitting ? AUTH_COPY.working : AUTH_COPY.verifyToken}
+                  </Text>
+                </Pressable>
 
-              <TaskCrudTestPanel uid={user.uid} />
-            </View>
-          ) : (
-            <View style={styles.section}>
-              <Text style={styles.label}>{AUTH_COPY.emailLabel}</Text>
-              <TextInput
-                id="auth-email"
-                style={styles.input}
-                placeholder={AUTH_COPY.emailPlaceholder}
-                placeholderTextColor={COLORS.placeholder}
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-                editable={!submitting}
-              />
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.dangerButton,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={handleSignOut}
+                  disabled={submitting}
+                >
+                  <Text style={styles.primaryButtonText}>
+                    {AUTH_COPY.signOut}
+                  </Text>
+                </Pressable>
 
-              <Text style={styles.label}>{AUTH_COPY.passwordLabel}</Text>
-              <TextInput
-                id="auth-password"
-                style={styles.input}
-                placeholder={AUTH_COPY.passwordPlaceholder}
-                placeholderTextColor={COLORS.placeholder}
-                autoComplete={isSignUpMode ? 'new-password' : 'current-password'}
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-                editable={!submitting}
-              />
+                <TaskCrudTestPanel uid={user.uid} />
+              </View>
+            ) : (
+              <View style={styles.section}>
+                <Text style={styles.label}>{AUTH_COPY.emailLabel}</Text>
+                <TextInput
+                  id="auth-email"
+                  style={styles.input}
+                  placeholder={AUTH_COPY.emailPlaceholder}
+                  placeholderTextColor={COLORS.placeholder}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                  editable={!submitting}
+                />
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  submitting && styles.disabled,
-                  pressed && styles.pressed,
-                ]}
-                onPress={handleSubmit}
-                disabled={submitting}
-              >
-                <Text style={styles.primaryButtonText}>
-                  {submitting
-                    ? AUTH_COPY.pleaseWait
-                    : isSignUpMode
-                      ? AUTH_COPY.signUp
-                      : AUTH_COPY.signIn}
-                </Text>
-              </Pressable>
+                <Text style={styles.label}>{AUTH_COPY.passwordLabel}</Text>
+                <TextInput
+                  id="auth-password"
+                  style={styles.input}
+                  placeholder={AUTH_COPY.passwordPlaceholder}
+                  placeholderTextColor={COLORS.placeholder}
+                  autoComplete={
+                    isSignUpMode ? 'new-password' : 'current-password'
+                  }
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!submitting}
+                />
 
-              <Pressable
-                style={styles.switchRow}
-                onPress={toggleAuthMode}
-                disabled={submitting}
-                accessibilityRole="button"
-              >
-                <Text style={styles.switchText}>
-                  {isSignUpMode
-                    ? AUTH_COPY.existingUserPrompt
-                    : AUTH_COPY.newUserPrompt}
-                </Text>
-                <Text style={styles.switchLink}>
-                  {isSignUpMode ? AUTH_COPY.signIn : AUTH_COPY.signUp}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-      </ScrollView>
-      <StatusBar style="dark" />
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    submitting && styles.disabled,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={handleSubmit}
+                  disabled={submitting}
+                >
+                  <Text style={styles.primaryButtonText}>
+                    {submitting
+                      ? AUTH_COPY.pleaseWait
+                      : isSignUpMode
+                        ? AUTH_COPY.signUp
+                        : AUTH_COPY.signIn}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.switchRow}
+                  onPress={toggleAuthMode}
+                  disabled={submitting}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.switchText}>
+                    {isSignUpMode
+                      ? AUTH_COPY.existingUserPrompt
+                      : AUTH_COPY.newUserPrompt}
+                  </Text>
+                  <Text style={styles.switchLink}>
+                    {isSignUpMode ? AUTH_COPY.signIn : AUTH_COPY.signUp}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        </ScrollView>
+        <StatusBar style="dark" />
       </KeyboardAvoidingView>
     </WebPhoneFrame>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,57 +9,62 @@ import {
 } from 'react-native';
 import {
   TASK_COPY,
-  TASK_MESSAGES,
+  TASK_FILTER_ALL,
   TASK_PRIORITIES,
+  TASK_PRIORITY_FILTERS,
   TASK_PRIORITY_VALUES,
+  TASK_STATUS_FILTERS,
+  TASK_STATUS_FILTER_VALUES,
 } from '../constants/tasks';
 import { COLORS } from '../constants/theme';
-import {
-  createTask,
-  deleteTask,
-  getTaskErrorMessage,
-  subscribeToUserTasks,
-  toggleTaskCompletion,
-  updateTask,
-} from '../services/taskService';
+import { useTaskStore } from '../store/useTaskStore';
+import { getTaskCounts, getVisibleTasks } from '../utils/taskFilters';
 import { formatDueDateInput } from '../utils/taskSchemas';
 
 /**
- * Lightweight signed-in panel for verifying Phase 1 Firestore Task CRUD
- * (Create, Real-time Read sorted by dueDate ASC, Edit, Toggle Complete, Delete).
+ * Signed-in verification panel powered by Zustand (`useTaskStore`) and
+ * `taskFilters.js` for testing Phase 1 CRUD + Phase 2 Filtering & Sorting.
  * Will be replaced by the full Material Design Task screens in Phase 3.
  *
  * @param {{ uid: string }} props - Authenticated user ID.
- * @returns {import('react').ReactElement} CRUD verification panel.
+ * @returns {import('react').ReactElement} CRUD & Filter verification panel.
  */
 export default function TaskCrudTestPanel({ uid }) {
-  const [tasks, setTasks] = useState([]);
-  const [loadingTasks, setLoadingTasks] = useState(true);
+  const tasks = useTaskStore((state) => state.tasks);
+  const loadingTasks = useTaskStore((state) => state.loading);
+  const submitting = useTaskStore((state) => state.submitting);
+  const error = useTaskStore((state) => state.error);
+  const statusMessage = useTaskStore((state) => state.statusMessage);
+  const priorityFilter = useTaskStore((state) => state.priorityFilter);
+  const statusFilter = useTaskStore((state) => state.statusFilter);
+
+  const startTasksListener = useTaskStore((state) => state.startTasksListener);
+  const setPriorityFilter = useTaskStore((state) => state.setPriorityFilter);
+  const setStatusFilter = useTaskStore((state) => state.setStatusFilter);
+  const resetFilters = useTaskStore((state) => state.resetFilters);
+  const addTask = useTaskStore((state) => state.addTask);
+  const editTask = useTaskStore((state) => state.editTask);
+  const toggleTask = useTaskStore((state) => state.toggleTask);
+  const removeTask = useTaskStore((state) => state.removeTask);
+  const clearFeedback = useTaskStore((state) => state.clearFeedback);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState(() => formatDueDateInput(new Date()));
   const [priority, setPriority] = useState(TASK_PRIORITIES.MEDIUM);
   const [editingTaskId, setEditingTaskId] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
 
-  useEffect(() => {
-    setLoadingTasks(true);
-    setError('');
-    const unsubscribe = subscribeToUserTasks(
-      uid,
-      (nextTasks) => {
-        setTasks(nextTasks);
-        setLoadingTasks(false);
-      },
-      (err) => {
-        setError(err.message);
-        setLoadingTasks(false);
-      }
-    );
-    return unsubscribe;
-  }, [uid]);
+  useEffect(() => startTasksListener(uid), [uid, startTasksListener]);
+
+  const visibleTasks = useMemo(
+    () => getVisibleTasks(tasks, { priorityFilter, statusFilter }),
+    [tasks, priorityFilter, statusFilter]
+  );
+
+  const counts = useMemo(() => getTaskCounts(tasks), [tasks]);
+  const hasActiveFilters =
+    priorityFilter !== TASK_FILTER_ALL ||
+    statusFilter !== TASK_STATUS_FILTERS.ALL;
 
   /** Resets the task form fields and exits edit mode. */
   function resetForm() {
@@ -70,42 +75,20 @@ export default function TaskCrudTestPanel({ uid }) {
     setEditingTaskId(null);
   }
 
-  /**
-   * Executes a task CRUD mutation with shared loading, error, and status handling.
-   *
-   * @param {() => Promise<void>} action - Async Firestore mutation to run.
-   */
-  async function runTaskAction(action) {
-    setError('');
-    setStatusMessage('');
-    setSubmitting(true);
-    try {
-      await action();
-    } catch (err) {
-      setError(getTaskErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   /** Handles creating a new task or saving edits to an existing task. */
-  function handleSaveTask() {
-    runTaskAction(async () => {
-      if (editingTaskId) {
-        await updateTask(uid, editingTaskId, {
+  async function handleSaveTask() {
+    const ok = editingTaskId
+      ? await editTask(uid, editingTaskId, {
           title,
           description,
           dueDate,
           priority,
-        });
-        resetForm();
-        setStatusMessage(TASK_MESSAGES.updated);
-      } else {
-        await createTask(uid, { title, description, dueDate, priority });
-        resetForm();
-        setStatusMessage(TASK_MESSAGES.created);
-      }
-    });
+        })
+      : await addTask(uid, { title, description, dueDate, priority });
+
+    if (ok) {
+      resetForm();
+    }
   }
 
   /**
@@ -119,40 +102,19 @@ export default function TaskCrudTestPanel({ uid }) {
     setDescription(task.description);
     setDueDate(formatDueDateInput(task.dueDate ?? new Date()));
     setPriority(task.priority);
-    setError('');
-    setStatusMessage('');
+    clearFeedback();
   }
 
   /**
-   * Toggles a task's completion status in Firestore.
-   *
-   * @param {{ id: string, completed: boolean }} task - Target task.
-   */
-  function handleToggleComplete(task) {
-    const nextCompleted = !task.completed;
-    runTaskAction(async () => {
-      await toggleTaskCompletion(uid, task.id, nextCompleted);
-      setStatusMessage(
-        nextCompleted
-          ? TASK_MESSAGES.markedComplete
-          : TASK_MESSAGES.markedIncomplete
-      );
-    });
-  }
-
-  /**
-   * Deletes a task from Firestore.
+   * Deletes a task from Firestore and clears edit mode if it was being edited.
    *
    * @param {string} taskId - Firestore document ID to delete.
    */
-  function handleDeleteTask(taskId) {
-    runTaskAction(async () => {
-      await deleteTask(uid, taskId);
-      if (editingTaskId === taskId) {
-        resetForm();
-      }
-      setStatusMessage(TASK_MESSAGES.deleted);
-    });
+  async function handleDeleteTask(taskId) {
+    const ok = await removeTask(uid, taskId);
+    if (ok && editingTaskId === taskId) {
+      resetForm();
+    }
   }
 
   return (
@@ -203,24 +165,21 @@ export default function TaskCrudTestPanel({ uid }) {
         />
 
         <Text style={styles.label}>{TASK_COPY.priorityLabel}</Text>
-        <View style={styles.priorityRow}>
+        <View style={styles.chipRow}>
           {TASK_PRIORITY_VALUES.map((level) => {
             const selected = priority === level;
             return (
               <Pressable
                 key={level}
-                style={[
-                  styles.priorityChip,
-                  selected && styles.priorityChipSelected,
-                ]}
+                style={[styles.chip, selected && styles.chipSelected]}
                 onPress={() => setPriority(level)}
                 disabled={submitting}
                 accessibilityRole="button"
               >
                 <Text
                   style={[
-                    styles.priorityChipText,
-                    selected && styles.priorityChipTextSelected,
+                    styles.chipText,
+                    selected && styles.chipTextSelected,
                   ]}
                 >
                   {TASK_COPY.priorityLabels[level]}
@@ -261,6 +220,73 @@ export default function TaskCrudTestPanel({ uid }) {
         </View>
       </View>
 
+      <View style={styles.filterCard}>
+        <Text style={styles.label}>{TASK_COPY.filterPriorityLabel}</Text>
+        <View style={styles.chipRow}>
+          {TASK_PRIORITY_FILTERS.map((level) => {
+            const selected = priorityFilter === level;
+            return (
+              <Pressable
+                key={level}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => setPriorityFilter(level)}
+                accessibilityRole="button"
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    selected && styles.chipTextSelected,
+                  ]}
+                >
+                  {TASK_COPY.priorityLabels[level]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.label}>{TASK_COPY.filterStatusLabel}</Text>
+        <View style={styles.chipRow}>
+          {TASK_STATUS_FILTER_VALUES.map((status) => {
+            const selected = statusFilter === status;
+            return (
+              <Pressable
+                key={status}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => setStatusFilter(status)}
+                accessibilityRole="button"
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    selected && styles.chipTextSelected,
+                  ]}
+                >
+                  {TASK_COPY.statusFilterLabels[status]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.filterFooter}>
+          <Text style={styles.mutedText}>
+            Showing {visibleTasks.length} of {counts.total} ({counts.completed}{' '}
+            done)
+          </Text>
+          {hasActiveFilters ? (
+            <Pressable
+              onPress={resetFilters}
+              accessibilityRole="button"
+            >
+              <Text style={styles.resetLink}>
+                {TASK_COPY.resetFiltersButton}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
       {loadingTasks ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={COLORS.primary} />
@@ -268,9 +294,11 @@ export default function TaskCrudTestPanel({ uid }) {
         </View>
       ) : tasks.length === 0 ? (
         <Text style={styles.mutedText}>{TASK_COPY.emptyTasks}</Text>
+      ) : visibleTasks.length === 0 ? (
+        <Text style={styles.mutedText}>{TASK_COPY.emptyFilteredTasks}</Text>
       ) : (
         <View style={styles.list}>
-          {tasks.map((task) => (
+          {visibleTasks.map((task) => (
             <View key={task.id} style={styles.taskItem}>
               <View style={styles.taskHeader}>
                 <Text
@@ -300,7 +328,7 @@ export default function TaskCrudTestPanel({ uid }) {
               <View style={styles.itemActions}>
                 <Pressable
                   style={styles.smallButton}
-                  onPress={() => handleToggleComplete(task)}
+                  onPress={() => toggleTask(uid, task.id, !task.completed)}
                   disabled={submitting}
                   accessibilityRole="button"
                 >
@@ -366,6 +394,25 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 6,
   },
+  filterCard: {
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  filterFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  resetLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
   label: {
     fontSize: 12,
     fontWeight: '600',
@@ -381,12 +428,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     backgroundColor: COLORS.surface,
   },
-  priorityRow: {
+  chipRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginVertical: 4,
+    gap: 6,
+    marginVertical: 2,
   },
-  priorityChip: {
+  chip: {
     flex: 1,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -395,16 +442,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.surface,
   },
-  priorityChipSelected: {
+  chipSelected: {
     borderColor: COLORS.primary,
     backgroundColor: COLORS.primary,
   },
-  priorityChipText: {
-    fontSize: 13,
+  chipText: {
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textBody,
   },
-  priorityChipTextSelected: {
+  chipTextSelected: {
     color: COLORS.surface,
   },
   formActions: {
@@ -442,7 +489,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   mutedText: {
-    fontSize: 13,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   list: {

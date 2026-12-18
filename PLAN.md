@@ -40,13 +40,9 @@
 - [x] **1.5 Test Phase 1 End-to-End** — Published `firestore.rules` in Firebase Console; verified all 10 live E2E CRUD checks in Chrome (Sign Up, Validation, Create ×2, Earliest-first dueDate ASC sorting, Toggle Done, Reload persistence, Undo, Edit, Delete cleanup, `0` console errors) + `npm test` (`12/12` automated tests passing).
 
 ### Phase 2: Backend — Task Filtering & Sorting
-- [ ] **2.1 Pure Filtering & Sorting Utilities (`src/utils/taskFilters.js`)** —
-  - Filter by `priority` (`all` | `low` | `medium` | `high`)
-  - Filter by `status` (`all` | `completed` | `incomplete`)
-  - Combined priority + status filtering
-  - Sort by `dueDate` ascending (**earliest first**)
-- [ ] **2.2 Zustand Store (`src/store/taskStore.js`)** — Install `zustand`, wire real-time Firestore task subscription, active filters, derived filtered/sorted list, and loading/error states.
-- [ ] **2.3 Test Phase 2 End-to-End** — Run unit checks on filtering/sorting edge cases + verify live filter & sort behavior against Firestore tasks.
+- [x] **2.1 Pure Filtering & Sorting Utilities (`src/utils/taskFilters.js`)** — Implemented `filterTasks` (priority + status + combined), `compareTasks` / `sortTasks` (`dueDate` ASC → `high` → `medium` → `low` → `createdAt` ASC), `getVisibleTasks`, and `getTaskCounts`.
+- [x] **2.2 Zustand Store (`src/store/`)** — Installed Zustand v5; created `useAuthStore`, `taskStoreFactory.js` (DI-testable), and `useTaskStore` wired into `App.js` and `TaskCrudTestPanel.js`.
+- [x] **2.3 Test Phase 2 End-to-End** — `npm test` (`20/20` passed, including `taskFilters.test.mjs` & `taskStore.test.mjs`), `npx expo export --platform web` (`328` modules, exit `0`), and `10/10` live Chrome E2E checks (tie-break sort, priority/status/combined filters, filtered empty state, Reset Filters, cleanup, `0` console errors).
 
 ### Phase 3: Frontend — Full Material Design UI (5 Screens)
 - [ ] **3.1 UI & Navigation Setup** — Install Material Design UI (`react-native-paper`, `react-native-safe-area-context`) and navigation.
