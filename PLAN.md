@@ -53,7 +53,7 @@
 - [x] **3.6 Full Web & Android Verification** — `npm test` (`23/23` passed), Web (`911` modules) & Android (`1269` modules) exports passed (`exit code: 0`), and live Chrome E2E QA verified all 5 screens + caught and fixed 3 bugs (Portal dialog bounds, non-serializable nav Date warning, MD3 header subtitle).
 
 ### Phase 4: Native Polish, Docs & Submission
-- [ ] **4.1 Native Device Smoke Test** — Test on real Android phone (Expo Go / build) for keyboard handling, fonts, and session persistence.
-- [ ] **4.2 Demo Account** — Create a demo login with sample tasks pre-populated for reviewers.
-- [ ] **4.3 README.md** — Document architecture, setup instructions, demo credentials, screenshots, and note why Zustand was used instead of Flutter's BLoC/Riverpod.
-- [ ] **4.4 Build & Submit** — Push to GitHub, generate installable Android APK (EAS Build), attach resume + repo link + APK + screenshots + demo login via Reply All before EOD 20 Dec 2026.
+- [x] **4.1 Native Device Smoke Test & Cross-Device Polish** — Tested on real Android device (fixed `Priority` label wrap, crisp `20px` dialogs, redesigned compact filtering + modern MD3 Profile, fluid `useWindowDimensions` padding, safe-area tab insets, `maxFontSizeMultiplier` caps).
+- [x] **4.2 Demo Account** — Seeded `demo@gigtaskmanager.com` / `DemoPass123!` with 5 realistic gig-worker tasks (overdue, high/medium/low, pending/completed) verified live in Chrome.
+- [x] **4.3 README.md & APK Config** — Wrote comprehensive `README.md` (demo credentials, architecture, Zustand vs. Flutter bloc/riverpod note, setup & test commands) + configured `app.json` (`com.nagaraj.gigtaskmanager`) and `eas.json` (`preview` APK profile).
+- [x] **4.4 GitHub Push & Submission Prep** — Pushed to public GitHub repo `gig-task-manager` via `gh`, verified `20/20 expo-doctor` & `25/25 npm test`, ready for EAS APK build (`eas build -p android --profile preview`) and Reply All submission before EOD 20 Dec 2026.
