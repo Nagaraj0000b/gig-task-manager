@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { PaperProvider, Surface, Text } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import WebPhoneFrame from './src/components/WebPhoneFrame';
 import { APP_TITLE, AUTH_COPY } from './src/constants/auth';
 import { paperTheme } from './src/constants/paperTheme';
 import { COLORS } from './src/constants/theme';
@@ -14,36 +13,33 @@ import {
 
 /**
  * Root application component for Gig Task Manager.
- * Wraps the app in SafeAreaProvider, React Native Paper's MD3 theme provider,
- * and the web-dev-only `WebPhoneFrame` (no-op pass-through on iOS/Android).
+ * Wraps the app in SafeAreaProvider and React Native Paper's MD3 theme provider.
  *
  * @returns {import('react').ReactElement} Root app tree.
  */
 export default function App() {
   return (
     <SafeAreaProvider>
-      <WebPhoneFrame>
-        <PaperProvider theme={paperTheme}>
-          {firebaseConfigured ? (
-            <AppNavigator />
-          ) : (
-            <View style={styles.centered}>
-              <Surface style={styles.setupCard} elevation={2}>
-                <Text variant="headlineSmall" style={styles.title}>
-                  {APP_TITLE}
-                </Text>
-                <Text variant="titleSmall" style={styles.subtitle}>
-                  {AUTH_COPY.setupRequired}
-                </Text>
-                <Text variant="bodyMedium" style={styles.body}>
-                  {firebaseConfigMessage}
-                </Text>
-              </Surface>
-            </View>
-          )}
-          <StatusBar style="dark" />
-        </PaperProvider>
-      </WebPhoneFrame>
+      <PaperProvider theme={paperTheme}>
+        {firebaseConfigured ? (
+          <AppNavigator />
+        ) : (
+          <View style={styles.centered}>
+            <Surface style={styles.setupCard} elevation={2}>
+              <Text variant="headlineSmall" style={styles.title}>
+                {APP_TITLE}
+              </Text>
+              <Text variant="titleSmall" style={styles.subtitle}>
+                {AUTH_COPY.setupRequired}
+              </Text>
+              <Text variant="bodyMedium" style={styles.body}>
+                {firebaseConfigMessage}
+              </Text>
+            </Surface>
+          </View>
+        )}
+        <StatusBar style="dark" />
+      </PaperProvider>
     </SafeAreaProvider>
   );
 }

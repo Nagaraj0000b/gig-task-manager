@@ -169,14 +169,3 @@ export function subscribeToAuthState(callback) {
   }
   return onAuthStateChanged(auth, callback);
 }
-
-/**
- * Retrieves the current user's JWT ID token.
- * Useful for verifying authenticated requests to Firestore or external APIs.
- *
- * @param {boolean} [forceRefresh=false] - Force fetching a fresh token from Firebase.
- * @returns {Promise<string | null>} JWT ID token string, or null if signed out.
- */
-export async function getCurrentIdToken(forceRefresh = false) {
-  return auth?.currentUser ? auth.currentUser.getIdToken(forceRefresh) : null;
-}

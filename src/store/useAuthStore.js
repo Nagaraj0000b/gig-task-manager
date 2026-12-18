@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { AUTH_MESSAGES } from '../constants/auth';
 import {
   getAuthErrorMessage,
-  getCurrentIdToken,
   logOut,
   signInWithEmail,
   signUpWithEmail,
@@ -87,31 +86,6 @@ export const useAuthStore = create((set) => ({
     try {
       await logOut();
       set({ statusMessage: AUTH_MESSAGES.signedOut });
-      return true;
-    } catch (err) {
-      set({ error: getAuthErrorMessage(err) });
-      return false;
-    } finally {
-      set({ submitting: false });
-    }
-  },
-
-  /**
-   * Forces a fresh JWT ID token fetch to verify the active Firebase session.
-   *
-   * @returns {Promise<boolean>} True if a token was returned.
-   */
-  verifyIdToken: async () => {
-    set({ error: '', statusMessage: '', submitting: true });
-    try {
-      const token = await getCurrentIdToken(true);
-      if (!token) {
-        set({ error: AUTH_MESSAGES.noActiveSession });
-        return false;
-      }
-      set({
-        statusMessage: `ID token verified (length: ${token.length} chars).`,
-      });
       return true;
     } catch (err) {
       set({ error: getAuthErrorMessage(err) });

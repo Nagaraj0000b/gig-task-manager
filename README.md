@@ -15,6 +15,14 @@ A pre-seeded demo account with 5 sample gig-worker tasks (covering overdue, high
 
 ---
 
+## App Screenshots
+
+| Login | Task List (Sorted & Filtered) | Add / Edit Task | Worker Profile |
+| :---: | :---: | :---: | :---: |
+| ![Login Screen](./screenshots/login.png) | ![Task List Screen](./screenshots/task-list.png) | ![Add Task Screen](./screenshots/add-task.png) | ![Profile Screen](./screenshots/profile.png) |
+
+---
+
 ## Features
 
 - **User Authentication (Firebase Auth)**
@@ -42,27 +50,26 @@ The assignment brief mentioned `bloc/riverpod` (which are Flutter state-manageme
 Tasks are stored in a per-user subcollection (`users/{uid}/tasks/{taskId}`) alongside a parent profile document (`users/{uid}` created on Sign Up):
 - Firestore sorts each user's tasks by `orderBy('dueDate', 'asc')` without needing any composite index.
 - Priority and status filtering run client-side via pure functions (`src/utils/taskFilters.js`), keeping queries fast and index-free.
-- See [docs/firestore-er-diagram.drawio](./docs/firestore-er-diagram.drawio) and [firestore.rules](./firestore.rules) for the complete schema and security model.
+- See [firestore.rules](./firestore.rules) for the complete owner-only schema and security rules.
 
 ### Folder Structure
 
 ```text
 gig-task-manager/
-├── App.js                           # Root entry (SafeAreaProvider, PaperProvider, AppNavigator)
-├── app.json                         # Expo app config (Android package, iOS bundle ID, plugins)
-├── eas.json                         # EAS Build profiles (preview APK, development, production)
-├── firestore.rules                  # Strict owner-only Firestore Security Rules (v2)
-├── docs/
-│   └── firestore-er-diagram.drawio  # Entity-Relationship diagram of the Firestore model
+├── App.js                   # Root entry (SafeAreaProvider, PaperProvider, AppNavigator)
+├── app.json                 # Expo app config (Android package, iOS bundle ID, plugins)
+├── eas.json                 # EAS Build profiles (preview APK, development, production)
+├── firestore.rules          # Strict owner-only Firestore Security Rules (v2)
+├── screenshots/             # App screenshots used in this README
 ├── src/
-│   ├── components/                  # Reusable MD3 UI (TaskCard, TaskFilterBar, DueDateField, WebPhoneFrame)
-│   ├── constants/                   # Theme tokens, Paper MD3 theme, route names, auth & task constants
-│   ├── navigation/                  # React Navigation v7 stacks & bottom tabs (AppNavigator)
-│   ├── screens/                     # 5 screens: Login, Register, TaskList, TaskForm, Profile
-│   ├── services/                    # Firebase init, Auth service (+ user profile), Firestore Task CRUD
-│   ├── store/                       # Zustand v5 stores (useAuthStore, useTaskStore, taskStoreFactory)
-│   └── utils/                       # Pure Zod v4 schemas, filtering/sorting, date & responsive helpers
-└── tests/                           # Automated Node test suite (25 tests)
+│   ├── components/          # Reusable MD3 UI (TaskCard, TaskFilterBar, DueDateField)
+│   ├── constants/           # Theme tokens, Paper MD3 theme, route names, auth & task constants
+│   ├── navigation/          # React Navigation v7 stacks & bottom tabs (AppNavigator)
+│   ├── screens/             # 5 screens: Login, Register, TaskList, TaskForm, Profile
+│   ├── services/            # Firebase init, Auth service (+ user profile), Firestore Task CRUD
+│   ├── store/               # Zustand v5 stores (useAuthStore, useTaskStore, taskStoreFactory)
+│   └── utils/               # Pure Zod v4 schemas, filtering/sorting, date & responsive helpers
+└── tests/                   # Automated Node test suite (25 tests)
 ```
 
 ---
@@ -86,10 +93,9 @@ Publish [firestore.rules](./firestore.rules) in **Firebase Console → Firestore
 # Start Expo dev server (Expo Go / Android / iOS)
 npx expo start -c
 
-# Or preview in a desktop browser (opens in a dev-only iPhone 17 frame)
+# Or run in a browser
 npm run web
 ```
-*(Note: The web preview frame is build-time isolated via `WebPhoneFrame.web.js` + `__DEV__`; iOS and Android resolve `WebPhoneFrame.js`, a zero-overhead pass-through.)*
 
 ### 4. Run Automated Tests
 ```bash
@@ -102,4 +108,4 @@ Runs **25 automated tests** covering Zod v4 task schemas, due-date parsing/rollo
 npx eas-cli@latest login
 npx eas-cli@latest build --platform android --profile preview
 ```
-*(Make sure your `EXPO_PUBLIC_FIREBASE_*` variables are configured in EAS environment variables for cloud builds.)*
+*(Configure your `EXPO_PUBLIC_FIREBASE_*` keys in EAS environment variables for cloud builds.)*
