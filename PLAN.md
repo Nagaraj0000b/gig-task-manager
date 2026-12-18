@@ -45,12 +45,12 @@
 - [x] **2.3 Test Phase 2 End-to-End** — `npm test` (`20/20` passed, including `taskFilters.test.mjs` & `taskStore.test.mjs`), `npx expo export --platform web` (`328` modules, exit `0`), and `10/10` live Chrome E2E checks (tie-break sort, priority/status/combined filters, filtered empty state, Reset Filters, cleanup, `0` console errors).
 
 ### Phase 3: Frontend — Full Material Design UI (5 Screens)
-- [ ] **3.1 UI & Navigation Setup** — Install Material Design UI (`react-native-paper`, `react-native-safe-area-context`) and navigation.
-- [ ] **3.2 Auth Screens** — Build polished **Login** and **Register** screens with Material inputs, inline validation, and loading states.
-- [ ] **3.3 Task List Screen** — Due-date sorted task cards, priority badges, filter chips (priority + status), completion checkbox, delete action, empty/loading/error states, and FAB to add a task.
-- [ ] **3.4 Add / Edit Task Screen** — Title, description, due-date picker, priority selector (`Low` / `Medium` / `High`), and Zod validation.
-- [ ] **3.5 Profile Screen** — Logged-in user email, quick task stats (total / completed / pending), and Sign Out button.
-- [ ] **3.6 Full Web QA Verification** — Visually inspect and test all 5 screens and flows on Expo Web (`iPhone 17` preview) in Chrome with zero console errors or layout clipping.
+- [x] **3.1 UI & Navigation Setup** — Installed React Native Paper (MD3), React Navigation (`native-stack` + `bottom-tabs`), `react-native-screens`, `react-native-safe-area-context`, `@expo/vector-icons`, and `@react-native-community/datetimepicker`; configured `paperTheme`, `navigationTheme`, `ROUTES`, and `AppNavigator`.
+- [x] **3.2 Auth Screens** — Built Material Design 3 `LoginScreen` and `RegisterScreen` (outlined inputs, password visibility toggle, confirm-password check, inline error banners, zero text clipping).
+- [x] **3.3 Task List Screen** — Built `TaskListScreen` with `Appbar` live counts, `TaskFilterBar` (Priority + Status chips + Reset), `TaskCard` (checkbox, semantic priority pills, overdue badge, edit/delete), delete confirmation `Dialog`, `Snackbar`, empty/loading/error states, and `+` FAB.
+- [x] **3.4 Add / Edit Task Screen** — Built `TaskFormScreen` with `DueDateField` (platform-split quick-pick chips + native calendar picker / web date input), `SegmentedButtons` priority selector, and Zod validation.
+- [x] **3.5 Profile Screen** — Built `ProfileScreen` with avatar initial, email, UID, live Total/Pending/Completed task stats, and Sign Out.
+- [x] **3.6 Full Web & Android Verification** — `npm test` (`23/23` passed), Web (`911` modules) & Android (`1269` modules) exports passed (`exit code: 0`), and live Chrome E2E QA verified all 5 screens + caught and fixed 3 bugs (Portal dialog bounds, non-serializable nav Date warning, MD3 header subtitle).
 
 ### Phase 4: Native Polish, Docs & Submission
 - [ ] **4.1 Native Device Smoke Test** — Test on real Android phone (Expo Go / build) for keyboard handling, fonts, and session persistence.

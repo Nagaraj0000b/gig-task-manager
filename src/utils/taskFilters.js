@@ -133,22 +133,33 @@ export function getVisibleTasks(tasks, filters = {}) {
 /**
  * Computes summary counts for a task list (useful for headers and Profile stats).
  *
- * @param {Array<{ completed?: boolean }>} tasks - Source task list.
- * @returns {{ total: number, completed: number, incomplete: number }} Task summary counts.
+ * @param {Array<{ completed?: boolean, priority?: string }>} tasks - Source task list.
+ * @returns {{ total: number, completed: number, incomplete: number, highPriorityPending: number, completionRate: number }} Task summary metrics.
  */
 export function getTaskCounts(tasks) {
-  if (!Array.isArray(tasks)) {
-    return { total: 0, completed: 0, incomplete: 0 };
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    return {
+      total: 0,
+      completed: 0,
+      incomplete: 0,
+      highPriorityPending: 0,
+      completionRate: 0,
+    };
   }
   let completed = 0;
+  let highPriorityPending = 0;
   for (const task of tasks) {
     if (task?.completed) {
       completed += 1;
+    } else if (task?.priority === 'high') {
+      highPriorityPending += 1;
     }
   }
   return {
     total: tasks.length,
     completed,
     incomplete: tasks.length - completed,
+    highPriorityPending,
+    completionRate: completed / tasks.length,
   };
 }

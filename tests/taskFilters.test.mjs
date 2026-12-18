@@ -113,15 +113,19 @@ test('getVisibleTasks combines filtering and deterministic sorting', () => {
   );
 });
 
-test('getTaskCounts computes accurate total, completed, and incomplete counts', () => {
+test('getTaskCounts computes accurate total, completed, incomplete, highPriorityPending, and completionRate', () => {
   assert.deepEqual(getTaskCounts(sampleTasks), {
     total: 5,
     completed: 2,
     incomplete: 3,
+    highPriorityPending: 2,
+    completionRate: 0.4,
   });
   assert.deepEqual(getTaskCounts([]), {
     total: 0,
     completed: 0,
     incomplete: 0,
+    highPriorityPending: 0,
+    completionRate: 0,
   });
 });
